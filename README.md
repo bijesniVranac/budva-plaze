@@ -14,7 +14,13 @@ GIS analiza u QGIS-u: oko svake plaže u opštini Budva nacrtana je zona od 500 
 
 Najviše objekata ima oko Slovenske plaže (47 hotela, 51 restoran), Bečićke plaže (37 / 34) i plaže Greco (26 / 37). Pojasevi susjednih plaža se preklapaju, pa se isti objekat može brojati kod više plaža; ukupne brojke iznad su iz spojene zone, bez duplikata.
 
-**Interaktivna mapa:** otvori `web/index.html` u pregledaču.
+## Interaktivna mapa
+
+Mapa je **javno dostupna** preko GitHub Pages na adresi:
+
+**https://bijesnivranac.github.io/budva-plaze/**
+
+(adresa vodi direktno na mapu, koja je na https://bijesnivranac.github.io/budva-plaze/web/). Lokalno je možeš otvoriti i kao fajl `web/index.html`.
 
 ## Koraci analize
 
