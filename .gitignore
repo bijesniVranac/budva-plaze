@@ -1,0 +1,10 @@
+*.qgz~
+*.qgs~
+*.qgd
+*.gpkg-wal
+*.gpkg-shm
+*.gpkg-journal
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

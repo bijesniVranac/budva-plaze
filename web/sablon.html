@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blizu plaže u Budvi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: jasna analitička karta sa kratkim lekcijama, kao turistička karta obale iz dobrog atlasa
+   IDEA: nautička karta budvanske rivijere: more, kopno, žuti pijesak, narandžasti pojas od 500 m
+   PICTURE: velika interaktivna karta sa zonom, plažama, hotelima i restoranima
+   COLOUR and TYPE: duboko jadransko plavo (more), topli kamen (kopno), pijesak, koralni akcenat; Sora + Inter
+   LAYOUT: naslov i brojke u traci, karta preko cijele širine sa rang listom plaža desno, lekcije ispod */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1a24);--ink:light-dark(#0f2230,#e8f0f4);--mute:light-dark(#4d6372,#9fb4c1);
+--sea:light-dark(#cfe6ef,#0f3346);--land:light-dark(#f4efe6,#1d2a30);--edge:light-dark(#d9e3e8,#24404f);
+--sand:#f2c94c;--zone:#f08a24;--hot:#2457c5;--res:#e2483d;--deep:#0b4f6c;--card:light-dark(#f5f9fb,#10232f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin-bottom:10px}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--deep);color:#fff}
+header p{color:#d4e7ef;max-width:68ch;margin:12px 0 0}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:26px;border-top:1px solid rgba(255,255,255,.25)}
+.fg{padding:14px 16px 4px 0}
+.fg b{display:block;font:600 clamp(26px,3.4vw,38px)/1.1 Sora,sans-serif;white-space:nowrap}
+.fg span{font-size:14px;color:#cfe3ec}
+.fg i{font-style:normal;display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:stretch}
+#map{height:min(72vh,640px);min-height:420px;border-radius:10px;background:var(--sea);border:1px solid var(--edge)}
+.side{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:10px;background:var(--card);height:min(72vh,640px);min-height:420px}
+.side h3{font-size:16px;padding:14px 16px 4px}
+.side .hint{font-size:13px;color:var(--mute);padding:0 16px 8px}
+.list{overflow-y:auto;flex:1;padding:0 8px 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:8px;border-radius:8px;cursor:pointer;min-height:44px}
+.row:hover,.row:focus-visible,.row.on{background:light-dark(#e3eff5,#173547);outline:none}
+.row .n{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .c{font-size:13px;color:var(--mute);white-space:nowrap;text-align:right}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--edge);display:flex;overflow:hidden}
+.bar s{display:block;height:100%}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tools label{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;min-height:40px;background:var(--card)}
+.tools input{width:16px;height:16px;accent-color:var(--deep)}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.lessons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.lessons article{border-top:3px solid var(--deep);padding-top:14px}
+.lessons h3{font-size:19px;margin-bottom:6px}
+.lessons p{margin:0 0 8px;color:var(--ink)}
+.lessons code{font-size:13.5px;background:var(--card);border:1px solid var(--edge);padding:1px 5px;border-radius:4px}
+.note{font-size:13px;color:var(--mute);max-width:90ch}
+.leaflet-container{font:14px Inter,sans-serif;background:var(--sea)}
+.leaflet-popup-content{margin:10px 14px;line-height:1.45}
+.leaflet-popup-content b{font-family:Sora,sans-serif}
+.lbl{background:none;border:0;box-shadow:none;font:600 12px Inter,sans-serif;color:#3a2a00;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.lbl::before,.plc::before{display:none}
+.plc{background:none;border:0;box-shadow:none;font:500 11px Inter,sans-serif;color:light-dark(#46525a,#b8c6cf);text-shadow:0 0 3px light-dark(#fff,#0b1a24),0 0 3px light-dark(#fff,#0b1a24);padding:0}
+.plc-town{font:600 14px Sora,sans-serif;color:light-dark(#1d2b33,#e8f0f4)}.plc-suburb,.plc-village{font-size:12px;font-weight:600}
+@media(max-width:900px){.main{grid-template-columns:1fr}.side{height:360px}.lessons{grid-template-columns:1fr}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}#map{height:62vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>U pojasu od 500 m oko plaža je 70% hotela i 82% restorana Budve</h1>
+<p>Oko svake od 38 plaža iz OpenStreetMap-a nacrtan je pojas od 500 metara (buffer), odsječen na kopno opštine, pa su prebrojani hoteli i restorani koji leže unutar njega. Pojas zauzima samo 11% kopna opštine.</p>
+<div class="figs" id="figs"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<div class="tools" id="tools"></div>
+<div class="main">
+<div id="map" role="application" aria-label="Karta Budve sa zonom od 500 m oko plaža"></div>
+<aside class="side">
+<h3>Plaže po broju objekata u 500 m</h3>
+<div class="hint">Klik na plažu je prikazuje na karti. Pojasevi susjednih plaža se preklapaju, pa se isti hotel može brojati kod više plaža.</div>
+<div class="list" id="list"></div>
+</aside>
+</div>
+<p class="note">Podaci: © OpenStreetMap saradnici (ODbL), preuzeto 5. 12. 2026. preko Overpass API-ja. Hoteli = <code>tourism=hotel</code>, restorani = <code>amenity=restaurant</code>; objekti ucrtani kao zgrade svedeni su na tačku. Podloga (ulice, zgrade, zelenilo, nazivi mjesta) je takođe iz OSM-a, nacrtana kao vektori. OSM nije potpun popis, pa su brojke donja granica. Analiza rađena u QGIS-u 3.44, u projekciji EPSG:32634 (UTM 34N, metri).</p>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+<h2>Tri GIS koraka iza ove karte</h2>
+<div class="lessons">
+<article><h3>1. Buffer</h3><p>Buffer crta novu površinu na zadatoj udaljenosti oko objekta. Udaljenost se mjeri u jedinicama projekcije, zato smo slojeve prvo prebacili iz stepeni (WGS84) u metre (UTM 34N), pa je 500 zaista 500 m.</p><p>Alat: <code>Vector › Geoprocessing › Buffer</code>, zatim <code>Dissolve</code> da se svi pojasevi spoje u jednu zonu i <code>Clip</code> da se odsiječe more.</p></article>
+<article><h3>2. Selekcija po lokaciji</h3><p>Bira objekte jednog sloja prema njihovom prostornom odnosu sa drugim slojem: ovdje hotele i restorane koji su unutar (<i>are within</i>) zone. Tako je dobijeno 120 od 171 hotela i 171 od 208 restorana.</p><p>Alat: <code>Vector › Research Tools › Select by Location</code>. Za brojanje po plaži: <code>Count Points in Polygon</code>.</p></article>
+<article><h3>3. Field calculator</h3><p>Računa nove kolone iz geometrije i postojećih polja. Dodali smo površinu <code>round($area/1000000,3)</code>, zbir <code>"br_hotela"+"br_restorana"</code> i gustinu <code>"ukupno"/"povrsina_km2"</code>, a kod tačaka polje <code>u_zoni</code> (1 ili 0) iz selekcije.</p><p>Alat: dugme sa abakusom u tabeli atributa.</p></article>
+</div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const D = __DATA__;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const H = D.hoteli.features, R = D.restorani.features, Z = D.zona_500m.features[0].properties;
+const opArea = 122.4;
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const landCol = () => isDark() ? '#22323a' : '#f4efe6';
+const hz = H.filter(f => f.properties.u_zoni === 1).length, rz = R.filter(f => f.properties.u_zoni === 1).length;
+const figs = [
+  [hz + ' / ' + H.length, 'hotela u zoni', css('--hot')],
+  [rz + ' / ' + R.length, 'restorana u zoni', css('--res')],
+  [Z.povrsina_km2.toFixed(1).replace('.', ',') + ' km²', 'zona na kopnu (' + Math.round(Z.povrsina_km2 / opArea * 100) + '% opštine)', css('--zone')],
+  [String(Z.gustina_km2).replace('.', ','), 'objekata po km² zone', css('--sand')]
+];
+document.getElementById('figs').innerHTML = figs.map(([v, l, c]) => `<div class="fg"><b>${esc(v)}</b><span><i style="background:${c}"></i>${esc(l)}</span></div>`).join('');
+
+const map = L.map('map', {zoomSnap: .25, preferCanvas: true, attributionControl: true});
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap saradnici');
+map.createPane('landP').style.zIndex = 300; map.createPane('baseP').style.zIndex = 350;
+map.createPane('plcP').style.zIndex = 450; map.getPane('plcP').style.pointerEvents = 'none';
+const land = L.geoJSON(D.opstina_budva, {pane: 'landP', renderer: L.canvas({pane: 'landP'}), interactive: false, style: {color: '#6a5a8f', weight: 1.2, dashArray: '4 4', fillColor: landCol(), fillOpacity: 1}}).addTo(map);
+// Podloga: vektorski OSM podaci (ulice, zgrade, zelenilo, mjesta) ugrađeni u stranicu; bez OSM pločica
+const osm = L.layerGroup();
+const baseR = L.canvas({pane: 'baseP', padding: .3});
+const dk = isDark();
+const GC = {f: dk ? '#24382c' : '#cfe2bf', s: dk ? '#2a3a2c' : '#dde9c9', g: dk ? '#283d2c' : '#d5ebc2', a: dk ? '#33372a' : '#ebe5c6', u: dk ? '#2b3238' : '#ebe3d6', w: dk ? '#0f3346' : '#cfe6ef'};
+const RD = {1: ['#f5b94f', 3.2], 2: [dk ? '#8a97a0' : '#ffffff', 2.6], 3: [dk ? '#6b7880' : '#ffffff', 1.7], 4: [dk ? '#5a666e' : '#fbfaf7', 1.1], 5: [dk ? '#6d6a63' : '#b7a896', .8]};
+const placeLbl = L.layerGroup();
+{ const B = __PODLOGA__;
+  const opt = {pane: 'baseP', renderer: baseR, interactive: false};
+  osm.addLayer(L.geoJSON({type: 'FeatureCollection', features: B.g.map(([t, g]) => ({type: 'Feature', properties: {t}, geometry: g}))}, {...opt, style: f => ({stroke: false, fillColor: GC[f.properties.t] || GC.g, fillOpacity: 1})}));
+  osm.addLayer(L.geoJSON({type: 'FeatureCollection', features: B.b.map(g => ({type: 'Feature', properties: {}, geometry: g}))}, {...opt, style: {color: dk ? '#4a4f55' : '#c9bcab', weight: .5, fillColor: dk ? '#3a4047' : '#ddd3c5', fillOpacity: 1}}));
+  osm.addLayer(L.geoJSON({type: 'FeatureCollection', features: B.r.sort((a, b) => b[0] - a[0]).map(([k, g]) => ({type: 'Feature', properties: {k}, geometry: g}))}, {...opt, style: f => ({color: RD[f.properties.k][0], weight: RD[f.properties.k][1], dashArray: f.properties.k === 5 ? '3 3' : null, lineCap: 'round'})}));
+  B.p.forEach(([n, t, x, y]) => placeLbl.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'plc plc-' + t, pane: 'plcP'}).setLatLng([y, x]).setContent(esc(n))));
+  osm.addLayer(placeLbl);
+}
+osm.addTo(map);
+const plcZoom = () => placeLbl.eachLayer(t => { const big = /plc-(town|suburb)/.test(t.options.className); const el = t.getElement(); if (el) el.style.display = (big || map.getZoom() >= 14) ? '' : 'none'; });
+map.on('zoomend', plcZoom); plcZoom();
+const buf = L.geoJSON(D.plaze_buffer_500m, {style: f => ({color: '#b35a00', weight: .6, fillColor: css('--zone'), fillOpacity: Math.min(.08 + f.properties.gustina_km2 / 260, .6)}),
+  onEachFeature: (f, l) => l.bindPopup(pop(f.properties, true))});
+const bufBy = {}; buf.eachLayer(l => bufBy[l.feature.properties.osm_id] = l.feature);
+const zone = L.geoJSON(D.zona_500m, {style: {color: '#d06a00', weight: 1.5, fillColor: css('--zone'), fillOpacity: .22}}).addTo(map);
+const beaches = L.geoJSON(D.plaze, {style: {color: '#b8890a', weight: 1, fillColor: css('--sand'), fillOpacity: .95},
+  onEachFeature: (f, l) => { const b = bufBy[f.properties.osm_id]; l.bindPopup(pop(b ? b.properties : f.properties, true)); }}).addTo(map);
+function pop(p, isBeach) {
+  if (isBeach) return `<b>${esc(p.naziv)}</b><br>U 500 m: <b>${esc(p.br_hotela ?? '?')}</b> hotela, <b>${esc(p.br_restorana ?? '?')}</b> restorana` + (p.gustina_km2 != null ? `<br>Gustina: ${esc(String(p.gustina_km2).replace('.', ','))} objekata/km² kopna` : '');
+  return '';
+}
+const pt = (fc, col, kind, shape) => L.geoJSON(fc, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, {radius: f.properties.u_zoni ? 5.5 : 4, color: '#fff', weight: 1.2, fillColor: f.properties.u_zoni ? col : '#9aa5ad', fillOpacity: f.properties.u_zoni ? .95 : .8}),
+  onEachFeature: (f, l) => { const p = f.properties; l.bindPopup(`<b>${esc(p.naziv === 'bez imena' ? kind + ' bez imena' : p.naziv)}</b><br>${esc(kind)}${p.zvjezdice ? ', ' + esc(p.zvjezdice) + '★' : ''}${p.kuhinja ? '<br>Kuhinja: ' + esc(p.kuhinja.replace(/;/g, ', ')) : ''}<br>${p.u_zoni ? 'U zoni od 500 m' : 'Van zone'}`); }
+});
+const rest = pt(D.restorani, css('--res'), 'Restoran').addTo(map);
+const hot = pt(D.hoteli, css('--hot'), 'Hotel').addTo(map);
+const labels = L.layerGroup(); beaches.eachLayer(l => { const b = bufBy[l.feature.properties.osm_id]; if (b && b.properties.ukupno >= 6 && !/bez imena/.test(l.feature.properties.naziv)) labels.addLayer(L.tooltip({permanent: true, direction: 'center', className: 'lbl'}).setLatLng(l.getBounds().getCenter()).setContent(esc(l.feature.properties.naziv))); });
+const fit = () => { map.invalidateSize(); map.fitBounds(zone.getBounds(), {padding: [8, 8]}); setTimeout(plcZoom, 0); };
+fit(); addEventListener('load', fit);
+const lblZoom = () => { const on = document.getElementById('ly-lbl')?.checked !== false && map.getZoom() >= 13.5; on ? labels.addTo(map) : map.removeLayer(labels); };
+map.on('zoomend', lblZoom);
+
+const layers = [
+  ['zone', 'Zona 500 m', css('--zone'), zone, true],
+  ['buf', 'Pojas po plaži (gustina)', '#b35a00', buf, false],
+  ['beach', 'Plaže', css('--sand'), beaches, true],
+  ['hot', 'Hoteli', css('--hot'), hot, true],
+  ['res', 'Restorani', css('--res'), rest, true],
+  ['lbl', 'Nazivi plaža', '#3a2a00', labels, true],
+  ['osm', 'OSM podloga', '#9fbf8f', osm, true]
+];
+const tools = document.getElementById('tools');
+tools.innerHTML = layers.map(([id, t, c, , on]) => `<label><input type="checkbox" id="ly-${id}" ${on ? 'checked' : ''}><span class="sw" style="background:${c}"></span>${esc(t)}</label>`).join('');
+layers.forEach(([id, , , lyr]) => document.getElementById('ly-' + id).addEventListener('change', e => {
+  if (id === 'lbl') return lblZoom();
+  if (e.target.checked) { lyr.addTo(map); if (id === 'osm') plcZoom(); } else map.removeLayer(lyr);
+  [hot, rest].forEach(x => map.hasLayer(x) && x.bringToFront());
+}));
+lblZoom();
+
+const rows = D.plaze_buffer_500m.features.map(f => f.properties).sort((a, b) => b.ukupno - a.ukupno || a.naziv.localeCompare(b.naziv));
+const max = Math.max(...rows.map(r => r.ukupno), 1);
+const list = document.getElementById('list');
+list.innerHTML = rows.map((r, i) => `<button class="row" data-id="${esc(r.osm_id)}"><span class="n">${esc(r.naziv)}</span><span class="c">${r.br_hotela} H · ${r.br_restorana} R</span><span class="bar"><s style="width:${r.br_hotela / max * 100}%;background:${css('--hot')}"></s><s style="width:${r.br_restorana / max * 100}%;background:${css('--res')}"></s></span></button>`).join('');
+list.addEventListener('click', e => {
+  const b = e.target.closest('.row'); if (!b) return;
+  list.querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  let target; buf.eachLayer(l => { if (l.feature.properties.osm_id === b.dataset.id) target = l; });
+  if (target) { map.fitBounds(target.getBounds(), {padding: [20, 20]}); L.popup().setLatLng(target.getBounds().getCenter()).setContent(pop(target.feature.properties, true)).openOn(map); }
+});
+}
+</script>
+</body>
+</html>
